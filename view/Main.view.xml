@@ -1,0 +1,259 @@
+<mvc:View
+    controllerName="dm_usage_analytics.controller.Main"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:l="sap.ui.layout"
+    xmlns:core="sap.ui.core"
+    xmlns:viz="sap.viz.ui5.controls"
+    xmlns:viz.feeds="sap.viz.ui5.controls.common.feeds"
+    xmlns:viz.data="sap.viz.ui5.data"
+    xmlns:u="sap.ui.unified"
+    xmlns:customData="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+    <Page title="{i18n>appTitle}" titleAlignment="Center" class="sapUiContentPadding">
+        <headerContent>
+            <!-- Header Content -->
+        </headerContent>
+        <content>
+            <IconTabBar id="idIconTabBar" expanded="true" class="sapUiResponsiveContentPadding">
+                <items>
+                    <IconTabFilter text="{i18n>tabDashboard}" key="dashboard">
+                        <l:Grid defaultSpan="L12 M12 S12" class="sapUiSmallMarginTop">
+                            <l:content>
+                                <!-- Dynamic Charts Section -->
+                                <Panel headerText="{i18n>panelAIDashboard}" expandable="true" expanded="true" width="auto">
+                                    <VBox id="dynamicChartsContainer" width="100%" class="sapUiSmallMargin">
+                                        <!-- Charts will be added here dynamically -->
+                                        <Text text="{i18n>textUploadPrompt}" />
+                                    </VBox>
+                                </Panel>
+
+                                <!-- Chart Builder Section -->
+                                <Panel headerText="{i18n>panelChartBuilder}" expandable="true" expanded="true" width="auto">
+                                    <VBox class="sapUiSmallMargin">
+                                        <HBox alignItems="Center" wrap="Wrap">
+                                            <VBox class="sapUiSmallMarginEnd">
+                                                <Label text="{i18n>labelSelectFile}" />
+                                                <ComboBox id="cbFile" items="{/files}" placeholder="{i18n>placeholderSelectFile}" selectionChange=".onChartBuilderFileSelect">
+                                                    <core:Item key="{name}" text="{name}" />
+                                                </ComboBox>
+                                            </VBox>
+                                            <VBox class="sapUiSmallMarginEnd">
+                                                <Label text="{i18n>labelDimension}" />
+                                                <ComboBox id="cbDimension" items="{/columns}" placeholder="{i18n>placeholderDimension}">
+                                                    <core:Item key="{id}" text="{name}" />
+                                                </ComboBox>
+                                            </VBox>
+                                            <VBox class="sapUiSmallMarginEnd">
+                                                <Label text="{i18n>labelMeasure}" />
+                                                <ComboBox id="cbMeasure" items="{/columns}" placeholder="{i18n>placeholderMeasure}">
+                                                    <core:Item key="{id}" text="{name}" />
+                                                </ComboBox>
+                                            </VBox>
+                                            <VBox class="sapUiSmallMarginEnd">
+                                                <Label text="{i18n>labelAggregation}" />
+                                                <ComboBox id="cbAggregation" placeholder="{i18n>placeholderAggregation}" selectedKey="SUM">
+                                                    <core:Item key="SUM" text="Sum" />
+                                                    <core:Item key="COUNT" text="Count" />
+                                                </ComboBox>
+                                            </VBox>
+                                            <VBox class="sapUiSmallMarginEnd">
+                                                <Label text="{i18n>labelChartType}" />
+                                                <ComboBox id="cbChartType" placeholder="{i18n>placeholderChartType}" selectedKey="column">
+                                                    <core:Item key="column" text="Column" />
+                                                    <core:Item key="bar" text="Bar" />
+                                                    <core:Item key="line" text="Line" />
+                                                    <core:Item key="pie" text="Pie" />
+                                                </ComboBox>
+                                            </VBox>
+                                            <Button text="{i18n>btnCreateChart}" type="Emphasized" press=".onCreateCustomChart" class="sapUiMediumMarginTop" />
+                                        </HBox>
+                                        
+                                        <VBox id="customChartContainer" width="100%" height="400px" class="sapUiSmallMarginTop">
+                                            <!-- Custom Chart will be rendered here -->
+                                        </VBox>
+                                    </VBox>
+                                </Panel>
+                            </l:content>
+                        </l:Grid>
+                    </IconTabFilter>
+                    
+                    <IconTabFilter text="{i18n>tabDataSources}" key="data">
+                        <l:Grid defaultSpan="L12 M12 S12" class="sapUiSmallMarginTop">
+                            <l:content>
+                                <!-- Master: List of Data Sources -->
+                                <List mode="SingleSelectMaster" selectionChange=".onDataSourceSelect" headerText="{i18n>listHeaderAvailableData}" items="{/files}">
+                                    <layoutData>
+                                        <l:GridData span="L3 M4 S12" />
+                                    </layoutData>
+                                    <headerToolbar>
+                                        <Toolbar>
+                                            <content>
+                                                <u:FileUploader id="fileUploader" name="file" uploadUrl="http://localhost:3000/api/upload" uploadComplete="onUploadComplete" change="onFileSelected" sameFilenameAllowed="true" buttonOnly="true" icon="sap-icon://upload" iconFirst="true" style="Emphasized" buttonText="{i18n>btnUpload}"/>
+                                            </content>
+                                        </Toolbar>
+                                    </headerToolbar>
+                                    <items>
+                                        <StandardListItem title="{name}" type="Active" customData:key="{name}" selected="{= ${/selectedDataSource} === ${name} }" />
+                                    </items>
+                                </List>
+
+                                <!-- Detail: Tables -->
+                                <VBox>
+                                    <layoutData>
+                                        <l:GridData span="L9 M8 S12" />
+                                    </layoutData>
+                                    
+                                        <Toolbar>
+                                            <Title text="{/selectedDataSource}" level="H2"/>
+                                            <ToolbarSpacer/>
+                                            <Button text="{i18n>btnDownload}" icon="sap-icon://download" press=".onDownloadPress" enabled="{= !!${/selectedDataSource} }"/>
+                                            <Button text="{i18n>btnDelete}" icon="sap-icon://delete" type="Reject" press=".onDeletePress" enabled="{= !!${/selectedDataSource} }"/>
+                                        </Toolbar>
+
+                                    <!-- Dynamic Table -->
+                                    <Table items="{/currentData}" growing="true" growingThreshold="20" visible="{= !!${/selectedDataSource} }">
+                                        <columns>
+                                            <!-- Columns will be added dynamically in controller -->
+                                        </columns>
+                                        <items>
+                                            <ColumnListItem>
+                                                <cells>
+                                                    <!-- Cells will be added dynamically -->
+                                                </cells>
+                                            </ColumnListItem>
+                                        </items>
+                                    </Table>
+                                </VBox>
+                            </l:content>
+                        </l:Grid>
+                    </IconTabFilter>
+
+                    <IconTabFilter text="{i18n>tabAIAnalyst}" key="ai">
+                        <l:Grid defaultSpan="L12 M12 S12" class="sapUiSmallMarginTop">
+                            <l:content>
+                                <Panel headerText="{i18n>panelAskAI}" width="auto">
+                                    <VBox class="sapUiSmallMargin">
+                                        <Label text="{i18n>labelEnterQuestion}" />
+                                        <TextArea id="aiPrompt" width="100%" rows="4" placeholder="{i18n>placeholderQuestion}" />
+                                        
+                                        <Label text="{i18n>labelSamplePrompts}" class="sapUiSmallMarginTop" />
+                                        <HBox wrap="Wrap" class="sapUiTinyMarginTop">
+                                            <Link text="{i18n>samplePrompt1}" press=".onSamplePromptPress" class="sapUiSmallMarginEnd" />
+                                            <Link text="{i18n>samplePrompt2}" press=".onSamplePromptPress" class="sapUiSmallMarginEnd" />
+                                            <Link text="{i18n>samplePrompt3}" press=".onSamplePromptPress" class="sapUiSmallMarginEnd" />
+                                            <Link text="{i18n>samplePrompt4}" press=".onSamplePromptPress" />
+                                        </HBox>
+
+                                        <Button text="{i18n>btnAnalyze}" type="Emphasized" press=".onAnalyzePress" class="sapUiSmallMarginTop" />
+                                        
+                                        <Label text="{i18n>labelAnalysisResult}" class="sapUiMediumMarginTop" />
+                                        <FormattedText htmlText="{/aiAnalysisResult}" width="100%" class="sapUiSmallMarginTop" />
+                                        
+                                        <Panel headerText="{i18n>panelSystemPrompt}" expandable="true" expanded="false" width="auto" class="sapUiMediumMarginTop">
+                                            <TextArea value="{/aiGeneratedPrompt}" width="100%" rows="10" editable="false" />
+                                        </Panel>
+                                    </VBox>
+                                </Panel>
+                            </l:content>
+                        </l:Grid>
+                    </IconTabFilter>
+
+                    <IconTabFilter text="{i18n>tabMetadata}" key="metadata">
+                        <l:Grid defaultSpan="L12 M12 S12" class="sapUiSmallMarginTop">
+                            <l:content>
+                                <Panel headerText="{i18n>panelProjectStats}" width="auto">
+                                    <HBox class="sapUiSmallMargin" justifyContent="SpaceAround">
+                                        <VBox alignItems="Center">
+                                            <Title text="{/projectStats/totalLines}" level="H1" />
+                                            <Label text="{i18n>labelTotalLOC}" />
+                                        </VBox>
+                                        <VBox alignItems="Center">
+                                            <Title text="{/projectStats/fileCount}" level="H1" />
+                                            <Label text="{i18n>labelTotalFiles}" />
+                                        </VBox>
+                                        <VBox alignItems="Center">
+                                            <Title text="{/projectStats/effort}" level="H1" />
+                                            <Label text="{i18n>labelEffort}" />
+                                        </VBox>
+                                    </HBox>
+                                </Panel>
+
+                                <Panel headerText="{i18n>panelCSVMetadata}" width="auto">
+                                    <Table items="{/files}" class="sapUiSmallMargin">
+                                        <columns>
+                                            <Column><Text text="{i18n>colFileName}" /></Column>
+                                            <Column><Text text="{i18n>colSize}" /></Column>
+                                            <Column><Text text="{i18n>colRecords}" /></Column>
+                                        </columns>
+                                        <items>
+                                            <ColumnListItem>
+                                                <cells>
+                                                    <Text text="{name}" />
+                                                    <Text text="{size}" />
+                                                    <Text text="{rowCount}" />
+                                                </cells>
+                                            </ColumnListItem>
+                                        </items>
+                                    </Table>
+                                </Panel>
+                            </l:content>
+                        </l:Grid>
+                    </IconTabFilter>
+
+                    <IconTabFilter text="{i18n>tabBusinessUseCase}" key="business">
+                        <l:Grid defaultSpan="L12 M12 S12" class="sapUiSmallMarginTop">
+                            <l:content>
+                                <Panel headerText="{i18n>panelBusinessValue}" width="auto">
+                                    <VBox class="sapUiSmallMargin">
+                                        <Text text="{i18n>textBusinessValue}" class="sapUiMediumMarginBottom" />
+                                    </VBox>
+                                </Panel>
+
+                                <Panel headerText="{i18n>panelKeyFeatures}" width="auto">
+                                    <VBox class="sapUiSmallMargin">
+                                        <HBox class="sapUiSmallMarginBottom">
+                                            <core:Icon src="sap-icon://chart-axis" size="2rem" class="sapUiSmallMarginEnd" color="#1C4C98" />
+                                            <VBox>
+                                                <Title text="{i18n>titleFeature1}" level="H3" />
+                                                <Text text="{i18n>descFeature1}" />
+                                            </VBox>
+                                        </HBox>
+                                        <HBox class="sapUiSmallMarginBottom">
+                                            <core:Icon src="sap-icon://discussion" size="2rem" class="sapUiSmallMarginEnd" color="#1C4C98" />
+                                            <VBox>
+                                                <Title text="{i18n>titleFeature2}" level="H3" />
+                                                <Text text="{i18n>descFeature2}" />
+                                            </VBox>
+                                        </HBox>
+                                        <HBox class="sapUiSmallMarginBottom">
+                                            <core:Icon src="sap-icon://show" size="2rem" class="sapUiSmallMarginEnd" color="#1C4C98" />
+                                            <VBox>
+                                                <Title text="{i18n>titleFeature3}" level="H3" />
+                                                <Text text="{i18n>descFeature3}" />
+                                            </VBox>
+                                        </HBox>
+                                        <HBox class="sapUiSmallMarginBottom">
+                                            <core:Icon src="sap-icon://table-chart" size="2rem" class="sapUiSmallMarginEnd" color="#1C4C98" />
+                                            <VBox>
+                                                <Title text="{i18n>titleFeature4}" level="H3" />
+                                                <Text text="{i18n>descFeature4}" />
+                                            </VBox>
+                                        </HBox>
+                                        <HBox class="sapUiSmallMarginBottom">
+                                            <core:Icon src="sap-icon://building" size="2rem" class="sapUiSmallMarginEnd" color="#1C4C98" />
+                                            <VBox>
+                                                <Title text="{i18n>titleFeature5}" level="H3" />
+                                                <Text text="{i18n>descFeature5}" />
+                                            </VBox>
+                                        </HBox>
+                                    </VBox>
+                                </Panel>
+                            </l:content>
+                        </l:Grid>
+                    </IconTabFilter>
+                </items>
+            </IconTabBar>
+        </content>
+    </Page>
+</mvc:View>
+
